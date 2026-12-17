@@ -35,6 +35,10 @@ export const createMeetingSchema = z.object({
   language: languagePreferenceSchema.optional(),
 })
 
+export const renameMeetingSchema = z.object({
+  title: z.string().trim().min(1, "Meeting title cannot be empty.").max(120),
+})
+
 export const startMeetingSchema = z.object({
   consented: z.literal(true),
 })
@@ -139,6 +143,30 @@ export async function createMeeting(
     sourceMode: meeting.sourceMode,
   })
   return meeting
+}
+
+export async function renameMeeting(
+  userId: string,
+  id: string,
+  input: z.infer<typeof renameMeetingSchema>
+) {
+  const meeting = await requireMeeting(userId, id)
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.meeting.update({
+      where: { id: meeting.id },
+      data: { title: input.title },
+    })
+    await tx.auditEvent.create({
+      data: {
+        actorId: userId,
+        userId,
+        action: "meeting.renamed",
+        resourceType: "meeting",
+        resourceId: meeting.id,
+      },
+    })
+    return updated
+  })
 }
 
 const START_FROM = new Set<MeetingStatus>(["created", "awaiting_consent", "failed"])

@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai/prompts"
 import { parseExtractOutput, sanitizeExtractOutput } from "@/lib/ai/validate"
 import { getLlmProvider } from "@/lib/providers/llm"
+import { LlmProviderHttpError } from "@/lib/providers/types"
 
 const LIVE_WINDOW = 24
 const MIN_LIVE_CHARS = 80
@@ -16,6 +17,27 @@ const MIN_LIVE_SEGMENTS = 2
 const LIVE_DEBOUNCE_MS = 4000
 const LIVE_TIMEOUT_MS = 180_000
 const FINAL_TIMEOUT_MS = 180_000
+
+type ExtractResult =
+  | "generated"
+  | "skipped"
+  | "meeting_not_found"
+  | "no_transcript"
+  | "invalid_response"
+
+export type FinalSynthesisResult =
+  | { ok: true }
+  | {
+      ok: false
+      reason:
+        | "not_configured"
+        | "busy"
+        | "meeting_not_found"
+        | "no_transcript"
+        | "invalid_response"
+        | "provider_error"
+      upstreamStatus?: number
+    }
 
 type DebouncedExtract = {
   timer: ReturnType<typeof setTimeout>
@@ -87,28 +109,49 @@ export async function runLiveExtract(meetingId: string) {
   }
 }
 
-export async function runFinalSynthesis(meetingId: string) {
+export async function runFinalSynthesis(
+  meetingId: string
+): Promise<FinalSynthesisResult> {
   if (!getLlmProvider().configured) {
-    return false
+    return { ok: false, reason: "not_configured" } as const
   }
   if (inflight.has(meetingId)) {
-    return false
+    return { ok: false, reason: "busy" } as const
   }
   inflight.add(meetingId)
   try {
-    return await extractAndMerge(meetingId, "final")
+    const result = await extractAndMerge(meetingId, "final")
+    if (result === "generated") {
+      return { ok: true } as const
+    }
+    return {
+      ok: false,
+      reason: result === "skipped" ? "no_transcript" : result,
+    } as const
   } catch (error) {
     logEvent("ai", "final_synthesis_failed", {
       meetingId,
       reason: error instanceof Error && error.name === "AbortError" ? "timeout" : "error",
+      ...(error instanceof LlmProviderHttpError
+        ? { upstreamStatus: error.status }
+        : {}),
     })
-    return false
+    return {
+      ok: false,
+      reason: "provider_error",
+      ...(error instanceof LlmProviderHttpError
+        ? { upstreamStatus: error.status }
+        : {}),
+    } as const
   } finally {
     inflight.delete(meetingId)
   }
 }
 
-async function extractAndMerge(meetingId: string, mode: "live" | "final") {
+async function extractAndMerge(
+  meetingId: string,
+  mode: "live" | "final"
+): Promise<ExtractResult> {
   const meeting = await prisma.meeting.findFirst({
     where: { id: meetingId, status: { not: "deleted" } },
     include: {
@@ -120,10 +163,10 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
     },
   })
   if (!meeting) {
-    return false
+    return "meeting_not_found" as const
   }
   if (mode === "live" && meeting.status !== "live" && meeting.status !== "degraded") {
-    return false
+    return "skipped"
   }
 
   const names = new Map(
@@ -138,7 +181,7 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
       (window.length < MIN_LIVE_SEGMENTS || charCount < MIN_LIVE_CHARS))
   if (tooThin) {
     logEvent("ai", "extract_skipped", { meetingId, mode, reason: "thin_window" })
-    return false
+    return mode === "final" ? "no_transcript" : "skipped"
   }
 
   const allowedSegmentIds = new Set(window.map((item) => item.id))
@@ -188,7 +231,7 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
   }
   if (!parsed) {
     logEvent("ai", "extract_invalid_json", { meetingId, mode })
-    return false
+    return "invalid_response" as const
   }
 
   const sanitized = sanitizeExtractOutput(
@@ -204,5 +247,5 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
     model: provider.model,
     replaceSummary: true,
   })
-  return true
+  return "generated"
 }

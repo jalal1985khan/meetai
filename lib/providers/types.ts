@@ -36,3 +36,10 @@ export interface LlmProvider {
     timeoutMs: number
   ): Promise<unknown>
 }
+
+export class LlmProviderHttpError extends Error {
+  constructor(public readonly status: number) {
+    super("LLM provider returned an HTTP error.")
+    this.name = "LlmProviderHttpError"
+  }
+}

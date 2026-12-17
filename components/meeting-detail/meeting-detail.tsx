@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { CheckIcon, PencilIcon, XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -16,6 +17,7 @@ import { MeetingStatusBadge } from "@/components/meetings/meeting-status-badge"
 import { SourceModeBadge } from "@/components/meetings/source-mode-badge"
 import { NotesPane } from "@/components/live/notes-pane"
 import { TranscriptPane } from "@/components/live/transcript-pane"
+import { Input } from "@/components/ui/input"
 import type {
   ActionItem,
   AIRevision,
@@ -67,6 +69,9 @@ export function MeetingDetail({
   const router = useRouter()
   const [highlightId, setHighlightId] = useState<string | null>(null)
   const [generatingOutcomes, setGeneratingOutcomes] = useState(false)
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(meeting.title)
+  const [savingTitle, setSavingTitle] = useState(false)
   const summaryHistory = meeting.revisions.flatMap((revision) => {
     const output = revision.outputJson
     if (
@@ -115,11 +120,83 @@ export function MeetingDetail({
     }
   }
 
+  async function saveTitle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSavingTitle(true)
+    try {
+      const response = await fetch(`/api/meetings/${meeting.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: draftTitle }),
+      })
+      const payload = (await response.json()) as { error?: string }
+      if (!response.ok) {
+        toast.error(payload.error ?? "Could not rename the meeting.")
+        return
+      }
+      setEditingTitle(false)
+      toast.success("Meeting renamed")
+      router.refresh()
+    } catch {
+      toast.error("Could not reach the server. Try again.")
+    } finally {
+      setSavingTitle(false)
+    }
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-medium tracking-tight">{meeting.title}</h1>
+          {editingTitle ? (
+            <form onSubmit={saveTitle} className="flex flex-wrap items-center gap-2">
+              <Input
+                autoFocus
+                aria-label="Meeting title"
+                className="min-w-56 max-w-xl text-xl font-medium"
+                maxLength={120}
+                value={draftTitle}
+                onChange={(event) => setDraftTitle(event.target.value)}
+                disabled={savingTitle}
+              />
+              <Button type="submit" size="sm" disabled={savingTitle}>
+                <CheckIcon data-icon="inline-start" />
+                Save
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Cancel renaming"
+                title="Cancel"
+                disabled={savingTitle}
+                onClick={() => {
+                  setDraftTitle(meeting.title)
+                  setEditingTitle(false)
+                }}
+              >
+                <XIcon />
+              </Button>
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-medium tracking-tight">
+                {meeting.title}
+              </h1>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Rename meeting"
+                title="Rename meeting"
+                onClick={() => {
+                  setDraftTitle(meeting.title)
+                  setEditingTitle(true)
+                }}
+              >
+                <PencilIcon />
+              </Button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <MeetingStatusBadge status={meeting.status} />
             <SourceModeBadge sourceMode={meeting.sourceMode} />

@@ -4,6 +4,12 @@ import { redirect } from "next/navigation"
 import { DangerZone } from "@/components/settings/danger-zone"
 import { PrivacyForm } from "@/components/settings/privacy-form"
 import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar"
+import {
+  CardContent,
   Card,
   CardDescription,
   CardHeader,
@@ -25,11 +31,29 @@ export default async function SettingsPage() {
           Profile comes from Google. Privacy controls and deletion live here.
         </p>
       </div>
-      <Card>
+      <Card id="profile">
         <CardHeader>
-          <CardTitle>{session.user.name ?? "Google account"}</CardTitle>
-          <CardDescription>{session.user.email}</CardDescription>
+          <CardTitle>Your profile</CardTitle>
+          <CardDescription>
+            Your name, email, and photo are synced from your Google account.
+          </CardDescription>
         </CardHeader>
+        <CardContent className="flex items-center gap-4">
+          <Avatar size="lg">
+            <AvatarImage src={session.user.image ?? undefined} alt="" />
+            <AvatarFallback>
+              {session.user.name?.trim().charAt(0).toUpperCase() || "U"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="truncate font-medium">
+              {session.user.name ?? "Google account"}
+            </p>
+            <p className="truncate text-sm text-muted-foreground">
+              {session.user.email}
+            </p>
+          </div>
+        </CardContent>
       </Card>
       <Card>
         <CardHeader>

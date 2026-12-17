@@ -1,6 +1,9 @@
 import { messageContent, parseJsonFromText } from "@/lib/ai/json"
 import { logEvent } from "@/lib/logger"
-import type { LlmProvider } from "@/lib/providers/types"
+import {
+  LlmProviderHttpError,
+  type LlmProvider,
+} from "@/lib/providers/types"
 
 class UnconfiguredLlmProvider implements LlmProvider {
   readonly configured = false
@@ -16,10 +19,15 @@ function isAbortError(error: unknown) {
 }
 
 async function readJsonResponse(response: Response) {
-  const payload = (await response.json()) as unknown
+  let payload: unknown = null
+  try {
+    payload = await response.json()
+  } catch {
+    // Preserve the HTTP status even when an upstream proxy returns plain text.
+  }
   if (!response.ok) {
     logEvent("ai", "llm_http_error", { status: response.status })
-    throw new Error("LLM request failed.")
+    throw new LlmProviderHttpError(response.status)
   }
   return payload
 }
@@ -157,16 +165,16 @@ class OpenAiCompatibleProvider implements LlmProvider {
 }
 
 export function createLlmProvider(): LlmProvider {
-  const geminiKey = process.env.GEMINI_API_KEY?.trim()
-  if (geminiKey) {
-    return new GeminiProvider(geminiKey)
-  }
   const openAiKey = process.env.OPENAI_API_KEY?.trim()
   if (openAiKey) {
     const baseUrl = (
       process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
     ).replace(/\/$/, "")
     return new OpenAiCompatibleProvider(openAiKey, baseUrl)
+  }
+  const geminiKey = process.env.GEMINI_API_KEY?.trim()
+  if (geminiKey) {
+    return new GeminiProvider(geminiKey)
   }
   return new UnconfiguredLlmProvider()
 }
