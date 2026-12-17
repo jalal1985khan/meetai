@@ -17,6 +17,7 @@ import { NotesPane } from "@/components/live/notes-pane"
 import { TranscriptPane } from "@/components/live/transcript-pane"
 import type {
   ActionItem,
+  AIRevision,
   Decision,
   EvidenceLink,
   Meeting,
@@ -32,6 +33,7 @@ type DetailMeeting = Meeting & {
   actionItems: ActionItem[]
   state: MeetingState | null
   evidenceLinks: EvidenceLink[]
+  revisions: AIRevision[]
 }
 
 function toMarkdown(meeting: DetailMeeting) {
@@ -62,6 +64,19 @@ export function MeetingDetail({
   aiConfigured?: boolean
 }) {
   const [highlightId, setHighlightId] = useState<string | null>(null)
+  const summaryHistory = meeting.revisions.flatMap((revision) => {
+    const output = revision.outputJson
+    if (
+      typeof output === "object" &&
+      output !== null &&
+      "summary" in output &&
+      typeof output.summary === "string" &&
+      output.summary.trim()
+    ) {
+      return [{ revision, summary: output.summary }]
+    }
+    return []
+  })
 
   useEffect(() => {
     if (!highlightId) {
@@ -109,6 +124,24 @@ export function MeetingDetail({
               configured={aiConfigured}
               onJumpToEvidence={setHighlightId}
             />
+            {summaryHistory.length > 0 ? (
+              <details className="mt-5 border-t pt-4">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Summary history ({summaryHistory.length} saved versions)
+                </summary>
+                <ol className="mt-3 flex flex-col gap-4">
+                  {summaryHistory.map(({ revision, summary }) => (
+                    <li key={revision.id} className="rounded-md bg-muted/50 p-3">
+                      <p className="mb-2 text-xs text-muted-foreground">
+                        Version {revision.revisionNo} ·{" "}
+                        {new Date(revision.createdAt).toLocaleString()}
+                      </p>
+                      <p className="whitespace-pre-wrap text-sm">{summary}</p>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : null}
           </CardContent>
         </Card>
         <Card>

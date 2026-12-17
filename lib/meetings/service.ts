@@ -104,6 +104,7 @@ export async function getMeeting(userId: string, id: string) {
       state: true,
       evidenceLinks: true,
       consentEvents: { orderBy: { timestamp: "desc" }, take: 5 },
+      revisions: { orderBy: { revisionNo: "asc" } },
     },
   })
   if (!meeting) {
@@ -411,15 +412,27 @@ export async function saveEnhancedAudioSegment(
       where: {
         meetingId,
         startAt: { gte: new Date(startAt.getTime() - 8000) },
+        endAt: { lte: new Date(endAt.getTime() + 8000) },
       },
       orderBy: { seq: "desc" },
     })
 
     if (recent) {
+      if (recent.text !== input.text) {
+        await tx.transcriptRevision.create({
+          data: {
+            segmentId: recent.id,
+            text: recent.text,
+            source: recent.source,
+          },
+        })
+      }
       const updated = await tx.transcriptSegment.update({
         where: { id: recent.id },
         data: {
           text: input.text,
+          rawText: recent.rawText ?? recent.text,
+          participantId: participant.id,
           modifiedAt: new Date(),
           ...(input.language ? { language: input.language } : {}),
         },
@@ -439,6 +452,7 @@ export async function saveEnhancedAudioSegment(
         participantId: participant.id,
         seq: (last?.seq ?? 0) + 1,
         text: input.text,
+        rawText: input.text,
         startAt,
         endAt,
         language: input.language ?? null,

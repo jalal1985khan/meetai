@@ -187,6 +187,7 @@ model TranscriptSegment {
   participantId String?
   seq           Int
   text          String
+  rawText       String?          @db.Text
   startAt       DateTime
   endAt         DateTime
   language      String?
@@ -197,9 +198,22 @@ model TranscriptSegment {
   meeting     Meeting       @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   participant Participant?  @relation(fields: [participantId], references: [id], onDelete: SetNull)
   evidence    EvidenceLink[]
+  revisions   TranscriptRevision[]
 
   @@unique([meetingId, seq])
   @@index([meetingId, startAt])
+}
+
+model TranscriptRevision {
+  id        String           @id @default(cuid())
+  segmentId String
+  text      String           @db.Text
+  source    TranscriptSource
+  createdAt DateTime         @default(now())
+
+  segment TranscriptSegment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+
+  @@index([segmentId, createdAt])
 }
 
 model MeetingState {

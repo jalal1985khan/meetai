@@ -115,11 +115,16 @@ export async function mergeExtractOutput(input: {
         revisionNo: (last?.revisionNo ?? 0) + 1,
         model: input.model,
         promptVersion: input.promptVersion,
-        outputJson: {
-          summaryLength: output.summary.length,
-          decisionCount: output.decisions.length,
-          actionCount: output.actionItems.length,
-        } satisfies Prisma.InputJsonValue,
+        outputJson: JSON.parse(
+          JSON.stringify({
+            summary: output.summary,
+            decisions: output.decisions,
+            actionItems: output.actionItems,
+            questions: output.questions,
+            risks: output.risks,
+            topics: output.topics,
+          })
+        ) as Prisma.InputJsonValue,
       },
     })
   })

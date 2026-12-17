@@ -82,6 +82,12 @@ export function TranscriptPane({
               ) : null}
             </div>
             <p className="text-sm">{segment.text}</p>
+            {segment.rawText && segment.rawText !== segment.text ? (
+              <details className="mt-2 text-xs text-muted-foreground">
+                <summary className="cursor-pointer">Original transcript</summary>
+                <p className="mt-1 whitespace-pre-wrap">{segment.rawText}</p>
+              </details>
+            ) : null}
           </li>
         ))}
         {interim ? (
