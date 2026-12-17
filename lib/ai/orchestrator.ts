@@ -89,15 +89,22 @@ export async function runLiveExtract(meetingId: string) {
 
 export async function runFinalSynthesis(meetingId: string) {
   if (!getLlmProvider().configured) {
-    return
+    return false
   }
+  if (inflight.has(meetingId)) {
+    return false
+  }
+  inflight.add(meetingId)
   try {
-    await extractAndMerge(meetingId, "final")
+    return await extractAndMerge(meetingId, "final")
   } catch (error) {
     logEvent("ai", "final_synthesis_failed", {
       meetingId,
       reason: error instanceof Error && error.name === "AbortError" ? "timeout" : "error",
     })
+    return false
+  } finally {
+    inflight.delete(meetingId)
   }
 }
 
@@ -113,10 +120,10 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
     },
   })
   if (!meeting) {
-    return
+    return false
   }
   if (mode === "live" && meeting.status !== "live" && meeting.status !== "degraded") {
-    return
+    return false
   }
 
   const names = new Map(
@@ -125,9 +132,13 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
   const window =
     mode === "live" ? meeting.segments.slice(-LIVE_WINDOW) : meeting.segments
   const charCount = window.reduce((sum, item) => sum + item.text.length, 0)
-  if (window.length < MIN_LIVE_SEGMENTS || charCount < MIN_LIVE_CHARS) {
+  const tooThin =
+    window.length === 0 ||
+    (mode === "live" &&
+      (window.length < MIN_LIVE_SEGMENTS || charCount < MIN_LIVE_CHARS))
+  if (tooThin) {
     logEvent("ai", "extract_skipped", { meetingId, mode, reason: "thin_window" })
-    return
+    return false
   }
 
   const allowedSegmentIds = new Set(window.map((item) => item.id))
@@ -177,7 +188,7 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
   }
   if (!parsed) {
     logEvent("ai", "extract_invalid_json", { meetingId, mode })
-    return
+    return false
   }
 
   const sanitized = sanitizeExtractOutput(
@@ -193,4 +204,5 @@ async function extractAndMerge(meetingId: string, mode: "live" | "final") {
     model: provider.model,
     replaceSummary: true,
   })
+  return true
 }

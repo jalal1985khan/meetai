@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -63,7 +64,9 @@ export function MeetingDetail({
   meeting: DetailMeeting
   aiConfigured?: boolean
 }) {
+  const router = useRouter()
   const [highlightId, setHighlightId] = useState<string | null>(null)
+  const [generatingOutcomes, setGeneratingOutcomes] = useState(false)
   const summaryHistory = meeting.revisions.flatMap((revision) => {
     const output = revision.outputJson
     if (
@@ -92,6 +95,26 @@ export function MeetingDetail({
     toast.success("Summary copied")
   }
 
+  async function generateOutcomes() {
+    setGeneratingOutcomes(true)
+    try {
+      const response = await fetch(`/api/meetings/${meeting.id}/summarize`, {
+        method: "POST",
+      })
+      const payload = (await response.json()) as { error?: string }
+      if (!response.ok) {
+        toast.error(payload.error ?? "Could not generate meeting outcomes.")
+        return
+      }
+      toast.success("Outcomes generated from the transcript")
+      router.refresh()
+    } catch {
+      toast.error("Could not reach the server. Try again.")
+    } finally {
+      setGeneratingOutcomes(false)
+    }
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -110,7 +133,32 @@ export function MeetingDetail({
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Outcomes</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardTitle>Outcomes</CardTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={generateOutcomes}
+                disabled={
+                  generatingOutcomes ||
+                  !aiConfigured ||
+                  meeting.segments.length === 0
+                }
+                title={
+                  !aiConfigured
+                    ? "Configure an AI provider to generate outcomes."
+                    : meeting.segments.length === 0
+                      ? "A transcript is required to generate outcomes."
+                      : undefined
+                }
+              >
+                {generatingOutcomes
+                  ? "Generating…"
+                  : meeting.state?.summary
+                    ? "Regenerate outcomes"
+                    : "Generate outcomes"}
+              </Button>
+            </div>
             <CardDescription>
               Decisions and actions are suggestions until you confirm them.
             </CardDescription>
