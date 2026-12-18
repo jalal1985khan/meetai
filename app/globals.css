@@ -130,3 +130,20 @@
     @apply font-sans;
     }
 }
+@font-face{font-family:Inter;src:url('/stitch/inter.woff2');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Playfair Display';src:url('/stitch/playfair.woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:'Material Symbols Outlined';src:url('/stitch/icons.woff2');font-weight:100 700}
+@theme { --font-serif: 'Playfair Display',serif; }
+html body{font-family:Inter,sans-serif}
+:root,.dark{
+--background:#faf8f5;--foreground:#18181b;--card:white;--card-foreground:#18181b;
+--popover:white;--popover-foreground:#18181b;--primary:#c94528;--primary-foreground:white;
+--input:#d4ccc3;--border:#e6e0d8;--accent:#fdf3dc;--accent-foreground:#7a4e0b;
+--secondary:#f4f1ec;--secondary-foreground:#241914;--muted:#f4f1ec;--muted-foreground:#6b645f;
+--ring:#c94528;--sidebar:#241914;--sidebar-foreground:#faf8f5;--sidebar-primary:#c94528;
+--sidebar-primary-foreground:white;--sidebar-accent:#513127;--sidebar-accent-foreground:#fff5e1;
+--sidebar-border:#48382f;--sidebar-ring:#f5b749;
+}
+[data-slot="button"][data-variant="outline"]{background-color:white;border-color:var(--input)}
+[data-slot="button"][data-variant="outline"]:hover{background-color:var(--muted)}
+.symbol{font:400 20px/1 'Material Symbols Outlined';width:1em;height:1em;overflow:hidden;flex:none;font-feature-settings:'liga'}

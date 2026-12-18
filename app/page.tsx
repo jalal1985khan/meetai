@@ -1,15 +1,33 @@
-import { ShieldIcon, Link2Icon, ListChecksIcon } from "lucide-react"
-
-import { GoogleSignInButton } from "@/components/google-sign-in-button"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Card } from "@/components/ui/card"
+import { signInWithGoogle, signInWithMicrosoft } from "@/app/actions/auth"
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { isGoogleAuthConfigured } from "@/lib/auth-config"
+  isGoogleAuthConfigured,
+  isMicrosoftAuthConfigured,
+} from "@/lib/auth-config"
+import { LoginOptions } from "@/components/login-options"
+import styles from "./login.module.css"
+
+export const metadata = { title: "First Things – Login" }
+
+const steps = [
+  [
+    "record_voice_over",
+    "1. Multi-Speaker Transcript & MOM",
+    "Captures each speaker and summarizes key outcomes when the call ends.",
+  ],
+  [
+    "fact_check",
+    "2. Document Review & Template Lock",
+    "Approve the review doc and lock a slide template before design begins.",
+  ],
+  [
+    "slideshow",
+    "3. Canvas PPT & Email Delivery",
+    "Saves the finished .pptx to your dashboard with download and email options.",
+  ],
+]
 
 export default async function LandingPage({
   searchParams,
@@ -18,89 +36,176 @@ export default async function LandingPage({
 }) {
   const params = await searchParams
   const googleReady = isGoogleAuthConfigured()
-
+  const microsoftReady = isMicrosoftAuthConfigured()
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-5xl flex-col gap-12 px-6 py-16">
-      <div className="flex flex-col gap-6">
-        <Badge variant="outline" className="w-fit">
-          Google Meet
-        </Badge>
-        <h1 className="max-w-3xl text-3xl font-medium tracking-tight">
-          Leave every meeting with decisions, owners, and a transcript you can
-          trust.
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          This assistant turns live Google Meet conversation into a searchable
-          system of record. The transcript is evidence. AI notes are a
-          structured interpretation. Every major claim should be traceable to a
-          timestamp.
-        </p>
-        {params.auth === "required" ? (
-          <Alert>
-            <AlertTitle>Sign in required</AlertTitle>
-            <AlertDescription>
-              Continue with Google to open your meetings.
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {params.error ? (
-          <Alert variant="destructive">
-            <AlertTitle>Sign-in did not complete</AlertTitle>
-            <AlertDescription>
-              {params.error === "Configuration"
-                ? "Configuration error. Verify that AUTH_SECRET, Google OAuth Client ID/Secret, and DATABASE_URL are set correctly in your deployment environment."
-                : `Authentication error (${params.error}). Check Google OAuth credentials and try again.`}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {!googleReady ? (
-          <Alert>
-            <AlertTitle>Google OAuth is not configured</AlertTitle>
-            <AlertDescription>
-              Set AUTH_SECRET, AUTH_GOOGLE_ID, and AUTH_GOOGLE_SECRET in
-              .env.local. The dashboard stays locked until then.
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <GoogleSignInButton disabled={!googleReady} />
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <ShieldIcon />
-            <CardTitle>Explicit capture</CardTitle>
-            <CardDescription>
-              Disclosure first. Persistent Transcribing / Paused / Finalizing
-              status. Audio is not stored by default.
-            </CardDescription>
-          </CardHeader>
+    <div className={styles.login}>
+      <section className={styles.brand}>
+        <header>
+          <div>
+            <svg
+              className="h-8 w-8 flex-none"
+              viewBox="6 6 108 108"
+              aria-hidden="true"
+            >
+              <clipPath id="brand-mark">
+                <path
+                  clipRule="evenodd"
+                  fillRule="evenodd"
+                  d="M0 0H120V120H0Z M47 60a13 13 0 1 0 26 0a13 13 0 1 0 -26 0Z"
+                ></path>
+              </clipPath>
+              <g fill="#FAF8F5" clipPath="url(#brand-mark)">
+                <ellipse cx="60" cy="36" rx="12" ry="24"></ellipse>
+                <ellipse
+                  cx="60"
+                  cy="36"
+                  rx="12"
+                  ry="24"
+                  transform="rotate(60 60 60)"
+                ></ellipse>
+                <ellipse
+                  cx="60"
+                  cy="36"
+                  rx="12"
+                  ry="24"
+                  transform="rotate(120 60 60)"
+                ></ellipse>
+                <ellipse
+                  cx="60"
+                  cy="36"
+                  rx="12"
+                  ry="24"
+                  transform="rotate(180 60 60)"
+                ></ellipse>
+                <ellipse
+                  cx="60"
+                  cy="36"
+                  rx="12"
+                  ry="24"
+                  transform="rotate(240 60 60)"
+                ></ellipse>
+                <ellipse
+                  cx="60"
+                  cy="36"
+                  rx="12"
+                  ry="24"
+                  transform="rotate(300 60 60)"
+                ></ellipse>
+              </g>
+              <circle cx="60" cy="60" r="9" fill="#EB6344"></circle>
+            </svg>
+            First Things
+          </div>
+          <Badge className="border-none">Meeting → Doc → PPT</Badge>
+        </header>
+        <div className={styles.workflow}>
+          <h1>From live meeting to approved deck.</h1>
+          <p>
+            Transcribe multi-speaker calls, review meeting minutes, lock your
+            template, and save the finished presentation to your dashboard.
+          </p>
+          <div className={styles.steps}>
+            {steps.map(([icon, title, body]) => (
+              <Card className="flex-row text-inherit ring-0" key={icon}>
+                <span className={styles.icon} aria-hidden="true">
+                  {icon}
+                </span>
+                <div>
+                  <strong>{title}</strong>
+                  <p>{body}</p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+        <small>Confirm participant consent before capturing a meeting.</small>
+      </section>
+      <main>
+        <Card className={styles.card + " ring-0"}>
+          <div>
+            <h2>Sign in to your workspace</h2>
+            <p>
+              Access your call transcripts, review docs, and Canvas PPT decks.
+            </p>
+          </div>
+          {params.error ? (
+            <p role="alert">
+              Sign-in did not complete. Try again or contact your workspace
+              administrator.
+            </p>
+          ) : !googleReady && !microsoftReady ? (
+            <p role="alert">
+              Sign-in is unavailable. Ask your administrator to configure a
+              sign-in provider.
+            </p>
+          ) : params.auth === "required" ? (
+            <p role="status">Sign in to open your meetings.</p>
+          ) : null}
+          <div className={styles.providers}>
+            <form action={signInWithGoogle}>
+              <Button
+                type="submit"
+                variant="outline"
+                className="h-auto"
+                disabled={!googleReady}
+                title={
+                  !googleReady ? "Google sign-in is not configured" : undefined
+                }
+              >
+                <svg
+                  className="h-4 w-4 flex-none"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="#4285F4"
+                    d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"
+                  ></path>
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.2 0 6-1.1 8-2.9l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"
+                  ></path>
+                  <path
+                    fill="#FBBC05"
+                    d="M5 14.2c-.2-.7-.4-1.5-.4-2.2s.1-1.5.4-2.2V6.7H1.1C.4 8.2 0 10 0 12s.4 3.8 1.1 5.3L5 14.2z"
+                  ></path>
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.7L5 9.8c1-2.9 3.8-5 7-5z"
+                  ></path>
+                </svg>
+                Google
+              </Button>
+            </form>
+            <form action={signInWithMicrosoft}>
+              <Button
+                type="submit"
+                variant="outline"
+                className="h-auto"
+                disabled={!microsoftReady}
+                title={
+                  !microsoftReady
+                    ? "Microsoft sign-in is not configured"
+                    : undefined
+                }
+              >
+                <svg
+                  className="h-4 w-4 flex-none"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path fill="#F25022" d="M1 1h10v10H1z"></path>
+                  <path fill="#7FBA00" d="M13 1h10v10H13z"></path>
+                  <path fill="#00A4EF" d="M1 13h10v10H1z"></path>
+                  <path fill="#FFB900" d="M13 13h10v10H13z"></path>
+                </svg>
+                Microsoft
+              </Button>
+            </form>
+          </div>
+          <LoginOptions contact={process.env.WORKSPACE_ACCESS_EMAIL} />
         </Card>
-        <Card>
-          <CardHeader>
-            <Link2Icon />
-            <CardTitle>Evidence-linked notes</CardTitle>
-            <CardDescription>
-              Decisions and actions require transcript support. Owners and due
-              dates stay empty unless they were said.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader>
-            <ListChecksIcon />
-            <CardTitle>Outcome-first record</CardTitle>
-            <CardDescription>
-              After the meeting: summary, decisions, action list, then the full
-              transcript — not a raw dump first.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
-      <p className="max-w-2xl text-sm text-muted-foreground">
-        Meeting content may be processed to produce a transcript and notes. A
-        UI banner is not legal sufficiency for recording laws. You choose when
-        capture starts and when it stops.
-      </p>
-    </main>
+      </main>
+    </div>
   )
 }

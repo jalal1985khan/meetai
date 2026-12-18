@@ -6,6 +6,7 @@ export type ElevenLabsTranscriptionResult = {
     text: string
     start: number
     end: number
+    speaker_id?: string
     type: string
   }>
   transcriptionId?: string
@@ -13,9 +14,65 @@ export type ElevenLabsTranscriptionResult = {
 
 export async function transcribeWithElevenLabs(
   audioBuffer: Buffer,
-  mimeType = "audio/webm"
+  mimeType = "audio/webm",
+  diarize = false
 ): Promise<ElevenLabsTranscriptionResult> {
-  const apiKey = process.env.ELEVENLABS_API_KEY
+  const apiKey = process.env.ELEVENLABS_API_KEY?.trim()
+  if (
+    !apiKey &&
+    process.env.OPENAI_API_KEY &&
+    process.env.OPENAI_BASE_URL?.replace(/\/$/, "") ===
+      "https://openrouter.ai/api/v1"
+  ) {
+    const format = mimeType.includes("wav")
+      ? "wav"
+      : mimeType.includes("mp4")
+        ? "mp4"
+        : mimeType.includes("ogg")
+          ? "ogg"
+          : "webm"
+    const response = await fetch(
+      "https://openrouter.ai/api/v1/audio/transcriptions",
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(40000),
+        headers: {
+          Authorization: "Bearer " + process.env.OPENAI_API_KEY,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "elevenlabs/scribe-v2",
+          input_audio: { data: audioBuffer.toString("base64"), format },
+          diarize,
+          response_format: "verbose_json",
+        }),
+      }
+    )
+    if (!response.ok)
+      throw new Error("Speech service failed: " + response.status)
+    const data = (await response.json()) as {
+      text: string
+      language?: string
+      words?: Array<{
+        word: string
+        start: number
+        end: number
+        speaker?: number
+      }>
+    }
+    return {
+      text: data.text.trim(),
+      languageCode: data.language,
+      words: data.words?.map((w) => ({
+        text: w.word,
+        start: w.start,
+        end: w.end,
+        type: "word",
+        speaker_id:
+          w.speaker == null ? undefined : "speaker_" + (w.speaker + 1),
+      })),
+    }
+  }
   if (!apiKey) {
     throw new Error("ELEVENLABS_API_KEY is not configured.")
   }
@@ -32,11 +89,13 @@ export async function transcribeWithElevenLabs(
 
   const blob = new Blob([new Uint8Array(audioBuffer)], { type: mimeType })
   formData.append("file", blob, `audio.${ext}`)
-  formData.append("model_id", "scribe_v2")
+  formData.append("model_id", process.env.ELEVENLABS_MODEL || "scribe_v3")
+  if (diarize) formData.set("diarize", "true")
   formData.append("tag_audio_events", "true")
 
   const response = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
     method: "POST",
+    signal: AbortSignal.timeout(40000),
     headers: {
       "xi-api-key": apiKey,
     },

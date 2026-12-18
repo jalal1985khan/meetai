@@ -1,4 +1,6 @@
 import type { NextAuthConfig } from "next-auth"
+import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id"
+import { isMicrosoftAuthConfigured } from "@/lib/auth-config"
 import Google from "next-auth/providers/google"
 
 const protectedPrefixes = [
@@ -12,7 +14,19 @@ const protectedPrefixes = [
 export const authConfig = {
   trustHost: true,
   providers: [
+    ...(isMicrosoftAuthConfigured()
+      ? [
+          MicrosoftEntraID({
+            clientId: process.env.AUTH_MICROSOFT_ENTRA_ID_ID,
+            clientSecret: process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET,
+            issuer:
+              process.env.AUTH_MICROSOFT_ENTRA_ID_ISSUER ||
+              "https://login.microsoftonline.com/organizations/v2.0",
+          }),
+        ]
+      : []),
     Google({
+      checks: ["pkce", "state"],
       clientId: process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID,
       clientSecret:
         process.env.AUTH_GOOGLE_SECRET ?? process.env.GOOGLE_CLIENT_SECRET,

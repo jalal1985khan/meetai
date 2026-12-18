@@ -52,28 +52,28 @@ export function StartMeetingForm() {
   }
 
   return (
-    <form onSubmit={onSubmit}>
+    <form method="post" onSubmit={onSubmit}>
       <FieldGroup>
         <Field data-invalid={Boolean(error) || undefined}>
-          <FieldLabel htmlFor="meet-url">Google Meet URL</FieldLabel>
-          <div className="flex gap-2">
+          <FieldLabel htmlFor="meet-url">Online meeting link</FieldLabel>
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               id="meet-url"
-              name="meetUrl"
+              autoComplete="off"
               value={meetUrl}
               onChange={(event) => setMeetUrl(event.target.value)}
-              placeholder="https://meet.google.com/xxx-xxxx-xxx"
+              placeholder="Paste a Meet, Zoom or Teams link"
               aria-invalid={Boolean(error) || undefined}
               required
             />
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || !meetUrl.trim()}>
               {pending ? <Spinner data-icon="inline-start" /> : null}
               Start assistant
             </Button>
           </div>
           <FieldDescription>
-            Associates this session with a Meet URL. Capture starts only after
-            you confirm disclosure.
+            Join the call in a browser tab. Confirm disclosure, then share that
+            tab with audio.
           </FieldDescription>
           {error ? <FieldError>{error}</FieldError> : null}
         </Field>

@@ -1,0 +1,8 @@
+BEGIN;
+SET LOCAL lock_timeout = '3s';
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "autoGoogleDocs" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "MeetingDocument"
+  ADD COLUMN IF NOT EXISTS "googleDocId" TEXT,
+  ADD COLUMN IF NOT EXISTS "googleDocHash" TEXT,
+  ADD COLUMN IF NOT EXISTS "googleSyncUntil" TIMESTAMP(3);
+COMMIT;

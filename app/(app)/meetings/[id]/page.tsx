@@ -1,3 +1,4 @@
+import { docsConnection } from "@/lib/google-connection"
 import { auth } from "@/auth"
 import { notFound, redirect } from "next/navigation"
 
@@ -26,7 +27,7 @@ export default async function MeetingPage({
 
   if (isLiveStatus(meeting.status)) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-svh min-h-0 flex-1 flex-col overflow-hidden md:h-[calc(100svh-1rem)]">
         <LiveWorkspace
           meeting={meeting}
           speakerName={session.user.name ?? session.user.email ?? "You"}
@@ -36,5 +37,11 @@ export default async function MeetingPage({
     )
   }
 
-  return <MeetingDetail meeting={meeting} aiConfigured={isLlmConfigured()} />
+  return (
+    <MeetingDetail
+      docsConnected={(await docsConnection(session.user.id)).connected}
+      meeting={meeting}
+      aiConfigured={isLlmConfigured()}
+    />
+  )
 }

@@ -59,6 +59,7 @@ model User {
   emailVerified         DateTime?
   image                 String?
   googleSubject         String?   @unique
+  autoGoogleDocs Boolean @default(false)
   retentionDays         Int       @default(30)
   storeAudio            Boolean   @default(false)
   onboardingCompletedAt DateTime?
@@ -132,7 +133,22 @@ model Membership {
   @@unique([orgId, userId])
 }
 
+model MeetingDocument {
+  meetingId String @id
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  body String
+  version Int @default(1)
+  approvedAt DateTime?
+  template String?
+  lockedAt DateTime?
+  googleDocId String?
+  googleDocHash String?
+  googleSyncUntil DateTime?
+  deck Bytes?
+}
+
 model Meeting {
+  document MeetingDocument?
   id                String        @id @default(cuid())
   userId            String
   orgId             String?
@@ -145,6 +161,7 @@ model Meeting {
   status            MeetingStatus @default(created)
   sourceMode        SourceMode    @default(browser_capture)
   language          String?
+  template          String?
   health            String        @default("disconnected")
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -330,4 +347,9 @@ model AuditEvent {
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+}
+
+model AiBudget {
+  key String @id
+  used Int
 }

@@ -2,12 +2,8 @@ import { redirect } from "next/navigation"
 
 import { auth } from "@/auth"
 import { AppSidebar } from "@/components/app-sidebar"
-import { Separator } from "@/components/ui/separator"
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
+
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
 export default async function AppLayout({
   children,
@@ -20,16 +16,11 @@ export default async function AppLayout({
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider
+      style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
+    >
       <AppSidebar user={session.user} />
-      <SidebarInset>
-        <header className="flex h-12 items-center gap-2 border-b px-3">
-          <SidebarTrigger />
-          <Separator orientation="vertical" className="h-4" />
-          <p className="text-sm text-muted-foreground">Meetings</p>
-        </header>
-        {children}
-      </SidebarInset>
+      <SidebarInset className="min-w-0">{children}</SidebarInset>
     </SidebarProvider>
   )
 }

@@ -17,7 +17,7 @@ const fontMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Meeting assistant",
   description:
-    "Turn Google Meet conversations into an evidence-linked record of decisions and next steps.",
+    "Turn online meeting conversations into an evidence-linked record of decisions and next steps.",
 }
 
 export default function RootLayout({
@@ -32,7 +32,7 @@ export default function RootLayout({
       className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
     >
       <body>
-        <ThemeProvider>
+        <ThemeProvider forcedTheme="light">
           <TooltipProvider>
             {children}
             <Toaster />

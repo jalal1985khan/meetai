@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-import { isAiProcessing, runFinalSynthesis } from "@/lib/ai/orchestrator"
+import { runFinalSynthesis } from "@/lib/ai/orchestrator"
 import { HttpError, jsonError, requireUser } from "@/lib/api"
 import { getMeeting } from "@/lib/meetings/service"
 import { isLlmConfigured } from "@/lib/providers/llm"
@@ -16,20 +16,27 @@ export async function POST(_request: Request, context: RouteContext) {
     const meeting = await getMeeting(userId, id)
 
     if (meeting.status !== "ready" && meeting.status !== "failed") {
-      throw new HttpError(409, "Stop the meeting before generating final outcomes.")
+      throw new HttpError(
+        409,
+        "Stop the meeting before generating final outcomes."
+      )
     }
     if (meeting.segments.length === 0) {
       throw new HttpError(400, "There is no transcript to summarize yet.")
     }
     if (!isLlmConfigured()) {
-      throw new HttpError(503, "Configure an AI provider before generating outcomes.")
+      throw new HttpError(
+        503,
+        "Configure an AI provider before generating outcomes."
+      )
     }
-    if (isAiProcessing(id)) {
-      throw new HttpError(409, "AI notes are already being generated. Try again shortly.")
-    }
-
     const result = await runFinalSynthesis(id)
     if (!result.ok) {
+      if (result.upstreamStatus === 429)
+        throw new HttpError(
+          429,
+          "AI rate or usage limit reached. Wait a minute before retrying. Daily allowances reset at midnight UTC."
+        )
       const errorMessage = getSynthesisErrorMessage(
         result.reason,
         result.upstreamStatus
@@ -47,6 +54,8 @@ export async function POST(_request: Request, context: RouteContext) {
       throw new HttpError(status, errorMessage)
     }
 
+    const {autoExport}=await import("@/lib/google-docs")
+    await autoExport(id,userId)
     return NextResponse.json({ generated: true })
   } catch (error) {
     return jsonError(error)

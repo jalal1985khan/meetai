@@ -2,10 +2,20 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
-import type { ActionItem, Decision, EvidenceLink, MeetingState } from "@prisma/client"
+import type {
+  ActionItem,
+  Decision,
+  EvidenceLink,
+  MeetingState,
+} from "@prisma/client"
 
 export function NotesPane({
   state,
@@ -14,14 +24,19 @@ export function NotesPane({
   evidenceLinks = [],
   configured = true,
   processing = false,
+  completed = false,
   onJumpToEvidence,
 }: {
   state: MeetingState | null
   decisions: Decision[]
   actionItems: ActionItem[]
-  evidenceLinks?: Pick<EvidenceLink, "entityType" | "entityId" | "transcriptSegmentId">[]
+  evidenceLinks?: Pick<
+    EvidenceLink,
+    "entityType" | "entityId" | "transcriptSegmentId"
+  >[]
   configured?: boolean
   processing?: boolean
+  completed?: boolean
   onJumpToEvidence?: (segmentId: string) => void
 }) {
   const hasContent =
@@ -57,10 +72,14 @@ export function NotesPane({
             </div>
           ) : null}
           {state?.summary ? (
-            <p className="text-sm leading-relaxed">{state.summary}</p>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">
+              {state.summary}
+            </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Rolling summary appears after enough finalized transcript exists.
+              {completed
+                ? "No summary has been saved."
+                : "Final minutes are generated when capture stops."}
             </p>
           )}
         </section>
@@ -93,7 +112,9 @@ export function NotesPane({
                         variant="ghost"
                         size="sm"
                         className="mt-2"
-                        onClick={() => onJumpToEvidence(evidence.transcriptSegmentId)}
+                        onClick={() =>
+                          onJumpToEvidence(evidence.transcriptSegmentId)
+                        }
                       >
                         Evidence
                       </Button>
@@ -135,7 +156,9 @@ export function NotesPane({
                         variant="ghost"
                         size="sm"
                         className="mt-2"
-                        onClick={() => onJumpToEvidence(evidence.transcriptSegmentId)}
+                        onClick={() =>
+                          onJumpToEvidence(evidence.transcriptSegmentId)
+                        }
                       >
                         Evidence
                       </Button>
@@ -160,7 +183,7 @@ export function NotesPane({
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
-        ) : configured && !hasContent ? (
+        ) : configured && !completed && !hasContent ? (
           <Empty className="border">
             <EmptyHeader>
               <EmptyTitle>No AI notes yet</EmptyTitle>

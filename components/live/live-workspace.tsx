@@ -1,10 +1,20 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { TabAudio } from "./tab-audio"
+import { useRef, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { MicIcon } from "lucide-react"
 import { ConsentDialog } from "@/components/live/consent-dialog"
 import { NotesPane } from "@/components/live/notes-pane"
 import { StatusBar } from "@/components/live/status-bar"
@@ -83,10 +93,15 @@ export function LiveWorkspace({
   })
   const [highlightId, setHighlightId] = useState<string | null>(null)
 
-  useEffect(() => {
+  const [snapshot, setSnapshot] = useState(meeting)
+  if (
+    snapshot.status !== meeting.status ||
+    snapshot.health !== meeting.health
+  ) {
+    setSnapshot(meeting)
     setStatus(meeting.status)
     setHealth(meeting.health)
-  }, [meeting.status, meeting.health])
+  }
 
   useEffect(() => {
     if (status === "ready") {
@@ -143,7 +158,10 @@ export function LiveWorkspace({
   }, [highlightId])
 
   const sttActive = status === "live" || status === "degraded"
-  const [enhancedSegments, setEnhancedSegments] = useState<TranscriptSegment[]>([])
+  const [permissionDismissed, setPermissionDismissed] = useState(false)
+  const [enhancedSegments, setEnhancedSegments] = useState<TranscriptSegment[]>(
+    []
+  )
 
   const stt = useBrowserStt({
     meetingId: meeting.id,
@@ -190,10 +208,14 @@ export function LiveWorkspace({
     for (const segment of enhancedSegments) {
       byId.set(segment.id, segment)
     }
-    return [...byId.values()].sort((a, b) => a.seq - b.seq)
+    return [...byId.values()].sort(
+      (a, b) => +new Date(a.startAt) - +new Date(b.startAt) || a.seq - b.seq
+    )
   }, [meeting.segments, stt.segments, enhancedSegments])
 
-  const participants = meeting.participants
+  const finishTab = useRef<null | (() => Promise<void>)>(null)
+  const [remote, setRemote] = useState<Participant[]>([])
+  const participants = [...meeting.participants, ...remote]
 
   const displayHealth = stt.listening ? "connected" : health
 
@@ -204,6 +226,60 @@ export function LiveWorkspace({
         sourceMode={meeting.sourceMode}
         open={needsConsent}
       />
+      <Dialog
+        open={sttActive && !stt.listening && !permissionDismissed}
+        onOpenChange={(open) => {
+          if (!open) setPermissionDismissed(true)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <div className="mb-2 flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <MicIcon className="size-5" />
+            </div>
+            <DialogTitle>Microphone permission required</DialogTitle>
+            <DialogDescription>
+              Allow microphone access to start real-time live transcription.
+              Browser STT provides instant text while ElevenLabs Scribe enhances
+              accuracy in parallel.
+            </DialogDescription>
+          </DialogHeader>
+          {stt.error ? (
+            <Alert variant="destructive">
+              <AlertTitle>Permission or audio issue</AlertTitle>
+              <AlertDescription>{stt.error}</AlertDescription>
+            </Alert>
+          ) : null}
+          <DialogFooter className="gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPermissionDismissed(true)}
+            >
+              Not now
+            </Button>
+            <Button
+              type="button"
+              onClick={handleStartCapture}
+              disabled={stt.unsupported}
+              className="gap-2"
+            >
+              <MicIcon className="size-4" />
+              <span>Start microphone</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {sttActive && (
+        <TabAudio
+          id={meeting.id}
+          finishRef={finishTab}
+          receive={(items, people) => {
+            setRemote(people)
+            setEnhancedSegments((prev) => [...prev, ...items])
+          }}
+        />
+      )}
       {sttActive && !stt.listening ? (
         <div className="px-4 pt-3">
           <Alert>
@@ -215,7 +291,7 @@ export function LiveWorkspace({
           </Alert>
           <div className="pt-3">
             <Button onClick={handleStartCapture} disabled={stt.unsupported}>
-              Start capturing audio
+              Start microphone
             </Button>
           </div>
         </div>
@@ -288,6 +364,9 @@ export function LiveWorkspace({
         </Tabs>
       </div>
       <StatusBar
+        beforeEnd={async () => {
+          await finishTab.current?.()
+        }}
         meetingId={meeting.id}
         status={status}
         sourceMode={meeting.sourceMode}

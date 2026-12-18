@@ -6,8 +6,7 @@ export function isMeetUrl(value: string) {
     const url = new URL(value)
     return (
       url.protocol === "https:" &&
-      url.hostname === "meet.google.com" &&
-      MEET_URL_PATTERN.test(url.origin + url.pathname)
+      !!url.hostname && !url.username && !url.password
     )
   } catch {
     return false
@@ -16,6 +15,8 @@ export function isMeetUrl(value: string) {
 
 export function titleFromMeetUrl(meetUrl: string) {
   try {
+    const host=new URL(meetUrl).hostname
+    if(host!=="meet.google.com")return host+" meeting"
     const path = new URL(meetUrl).pathname.replace(/^\//, "")
     return path ? `Google Meet ${path}` : "Google Meet"
   } catch {

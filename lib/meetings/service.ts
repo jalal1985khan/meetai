@@ -1,3 +1,4 @@
+import {noteEnabled} from "@/lib/note-preferences"
 import {
   ActionStatus,
   MeetingStatus,
@@ -9,7 +10,10 @@ import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { logEvent } from "@/lib/logger"
 import { isMeetUrl, titleFromMeetUrl } from "@/lib/meetings/labels"
-import { speechLanguageSchema, languagePreferenceSchema } from "@/lib/meetings/languages"
+import {
+  speechLanguageSchema,
+  languagePreferenceSchema,
+} from "@/lib/meetings/languages"
 import { HttpError } from "@/lib/api"
 
 const ACTIVE = new Set<MeetingStatus>([
@@ -23,16 +27,27 @@ const ACTIVE = new Set<MeetingStatus>([
   "degraded",
 ])
 
+export const VALID_TEMPLATES = [
+  "Editorial",
+  "Boardroom",
+  "Executive Summary Deck",
+  "Technical Scope Proposal",
+  "ROI & Business Case",
+  "Quick Renewal",
+  "Agency Retainer",
+] as const
+
 export const createMeetingSchema = z.object({
   meetUrl: z
     .string()
     .trim()
     .url()
-    .refine(isMeetUrl, "Enter a Google Meet URL such as https://meet.google.com/xxx-xxxx-xxx."),
+    .refine(isMeetUrl, "Enter a secure meeting link starting with https://."),
   sourceMode: z
     .enum(["meet_api", "browser_capture", "manual_import"])
     .default("browser_capture"),
   language: languagePreferenceSchema.optional(),
+  template: z.enum(VALID_TEMPLATES).optional(),
 })
 
 export const renameMeetingSchema = z.object({
@@ -91,7 +106,15 @@ export async function listMeetings(userId: string) {
     where: { userId, status: { not: "deleted" } },
     orderBy: { createdAt: "desc" },
     include: {
-      participants: true,
+      document: {
+        select: {
+          approvedAt: true,
+          lockedAt: true,
+          template: true,
+          googleDocId: true,
+        },
+      },
+      participants: { where: { segments: { some: {} } } },
       _count: { select: { segments: true, actionItems: true } },
     },
   })
@@ -102,7 +125,8 @@ export async function getMeeting(userId: string, id: string) {
     where: { id, userId, status: { not: "deleted" } },
     include: {
       participants: true,
-      segments: { orderBy: { seq: "asc" } },
+      document: { omit: { deck: true } },
+      segments: { orderBy: [{ startAt: "asc" }, { seq: "asc" }] },
       decisions: { orderBy: { createdAt: "asc" } },
       actionItems: { orderBy: { createdAt: "asc" } },
       state: true,
@@ -125,9 +149,14 @@ export async function createMeeting(
     data: {
       userId,
       meetUrl: input.meetUrl,
+      provider:
+        new URL(input.meetUrl).hostname === "meet.google.com"
+          ? "google_meet"
+          : new URL(input.meetUrl).hostname,
       title: titleFromMeetUrl(input.meetUrl),
       sourceMode: input.sourceMode,
       language: input.language ?? null,
+      ...(input.template ? { template: input.template } : {}),
       status: "awaiting_consent",
       state: { create: {} },
     },
@@ -169,7 +198,11 @@ export async function renameMeeting(
   })
 }
 
-const START_FROM = new Set<MeetingStatus>(["created", "awaiting_consent", "failed"])
+const START_FROM = new Set<MeetingStatus>([
+  "created",
+  "awaiting_consent",
+  "failed",
+])
 
 export async function startMeeting(
   userId: string,
@@ -184,7 +217,10 @@ export async function startMeeting(
     if (meeting.status === "live" || meeting.status === "degraded") {
       return meeting
     }
-    throw new HttpError(409, "This meeting cannot be started from its current state.")
+    throw new HttpError(
+      409,
+      "This meeting cannot be started from its current state."
+    )
   }
 
   const next: Meeting = await prisma.$transaction(async (tx) => {
@@ -260,7 +296,10 @@ export async function stopMeeting(userId: string, id: string) {
     return meeting
   }
   if (!ACTIVE.has(meeting.status)) {
-    throw new HttpError(409, "This meeting cannot be stopped from its current state.")
+    throw new HttpError(
+      409,
+      "This meeting cannot be stopped from its current state."
+    )
   }
 
   const segmentCount = await prisma.transcriptSegment.count({
@@ -304,11 +343,26 @@ export async function stopMeeting(userId: string, id: string) {
 
 export async function finalizeStoppedMeeting(meetingId: string) {
   const { runFinalSynthesis } = await import("@/lib/ai/orchestrator")
-  await runFinalSynthesis(meetingId)
+  const {userId}=await prisma.meeting.findUniqueOrThrow({where:{id:meetingId},select:{userId:true}})
+  const autoSummary=await noteEnabled(userId,"summary")
+  const synthesis = autoSummary ? await runFinalSynthesis(meetingId) : {ok:true as const}
+  if (!synthesis.ok) {
+    logEvent("ai", "final_synthesis_not_completed", {
+      meetingId,
+      reason: synthesis.reason,
+      ...(synthesis.upstreamStatus
+        ? { upstreamStatus: synthesis.upstreamStatus }
+        : {}),
+    })
+  }
   const ready = await prisma.meeting.update({
     where: { id: meetingId },
     data: { status: "ready", health: "disconnected" },
   })
+  if(autoSummary&&synthesis.ok){
+    const {autoExport}=await import("@/lib/google-docs")
+    await autoExport(meetingId,userId)
+  }
   logEvent("info", "assistant_stopped", { meetingId })
   return ready
 }
@@ -332,7 +386,8 @@ export const meetingHealthSchema = z.object({
 export async function appendFinalSegment(
   userId: string,
   meetingId: string,
-  input: z.infer<typeof appendSegmentSchema>
+  input: z.infer<typeof appendSegmentSchema>,
+  detectedLanguage?: string
 ) {
   const meeting = await requireMeeting(userId, meetingId)
   if (meeting.status !== "live" && meeting.status !== "degraded") {
@@ -346,6 +401,11 @@ export async function appendFinalSegment(
   }
 
   return prisma.$transaction(async (tx) => {
+    // Serialize microphone and tab writes before allocating the next sequence.
+    const locked = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM "Meeting" WHERE id=${meetingId} AND status IN ('live','degraded') FOR UPDATE`
+    if (!locked.length) throw new HttpError(409, "Meeting has stopped.")
     let participant = await tx.participant.findFirst({
       where: { meetingId, speakerLabel: input.speakerLabel },
     })
@@ -362,16 +422,24 @@ export async function appendFinalSegment(
     const last = await tx.transcriptSegment.findFirst({
       where: { meetingId },
       orderBy: { seq: "desc" },
-      select: { seq: true, text: true },
+      select: { seq: true, text: true, participantId: true, startAt: true },
     })
 
-    if (last && last.text === input.text) {
+    if (
+      last &&
+      last.text === input.text &&
+      last.participantId === participant.id &&
+      +last.startAt === +startAt
+    ) {
       return null
     }
 
     const language =
+      detectedLanguage ??
       input.language ??
-      (meeting.language && meeting.language !== "auto" ? meeting.language : null)
+      (meeting.language && meeting.language !== "auto"
+        ? meeting.language
+        : null)
 
     const segment = await tx.transcriptSegment.create({
       data: {
@@ -379,6 +447,7 @@ export async function appendFinalSegment(
         participantId: participant.id,
         seq: (last?.seq ?? 0) + 1,
         text: input.text,
+        rawText: input.text,
         startAt,
         endAt,
         language,
@@ -422,6 +491,11 @@ export async function saveEnhancedAudioSegment(
   }
 
   return prisma.$transaction(async (tx) => {
+    // Serialize microphone and tab writes before allocating the next sequence.
+    const locked = await tx.$queryRaw<
+      { id: string }[]
+    >`SELECT id FROM "Meeting" WHERE id=${meetingId} AND status IN ('live','degraded') FOR UPDATE`
+    if (!locked.length) throw new HttpError(409, "Meeting has stopped.")
     let participant = await tx.participant.findFirst({
       where: { meetingId, speakerLabel: input.speakerLabel },
     })
@@ -439,6 +513,7 @@ export async function saveEnhancedAudioSegment(
     const recent = await tx.transcriptSegment.findFirst({
       where: {
         meetingId,
+        participantId: participant.id,
         startAt: { gte: new Date(startAt.getTime() - 8000) },
         endAt: { lte: new Date(endAt.getTime() + 8000) },
       },
@@ -549,6 +624,13 @@ export async function updateAction(
   if (!action) {
     throw new HttpError(404, "Action item not found.")
   }
+  if (
+    input.ownerParticipantId &&
+    !(await prisma.participant.findFirst({
+      where: { meetingId, id: input.ownerParticipantId },
+    }))
+  )
+    throw new HttpError(400, "Invalid participant.")
   const next = await prisma.actionItem.update({
     where: { id: action.id },
     data: {

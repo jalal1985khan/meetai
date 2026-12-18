@@ -18,10 +18,14 @@ import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { SpeechLanguageSelect } from "@/components/meetings/speech-language-field"
 import { STATUS_LABEL, SOURCE_LABEL } from "@/lib/meetings/labels"
-import { speechLanguageLabel, type LanguagePreference } from "@/lib/meetings/languages"
+import {
+  speechLanguageLabel,
+  type LanguagePreference,
+} from "@/lib/meetings/languages"
 import type { Meeting, MeetingStatus, SourceMode } from "@prisma/client"
 
 export function StatusBar({
+  beforeEnd,
   meetingId,
   status,
   sourceMode,
@@ -33,6 +37,7 @@ export function StatusBar({
   onLanguagePreference,
   onStatus,
 }: {
+  beforeEnd: () => Promise<void>
   meetingId: string
   status: MeetingStatus
   sourceMode: SourceMode
@@ -57,6 +62,7 @@ export function StatusBar({
   async function pause(resume = false) {
     setPending(resume ? "resume" : "pause")
     try {
+      if (!resume) await beforeEnd()
       const response = await fetch(`/api/meetings/${meetingId}/pause`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -76,6 +82,7 @@ export function StatusBar({
   async function stop() {
     setPending("stop")
     try {
+      await beforeEnd()
       const response = await fetch(`/api/meetings/${meetingId}/stop`, {
         method: "POST",
       })
@@ -95,7 +102,7 @@ export function StatusBar({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-2 border-t bg-background px-4 py-2"
+      className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center gap-2 border-t bg-background/95 px-4 py-2 backdrop-blur-sm"
       aria-live="polite"
     >
       <Badge
@@ -132,11 +139,13 @@ export function StatusBar({
           <span
             className={`h-1.5 w-1.5 rounded-full ${
               elevenLabsEnhancing
-                ? "bg-amber-500 animate-ping"
+                ? "animate-ping bg-amber-500"
                 : "bg-emerald-500"
             }`}
           />
-          {elevenLabsEnhancing ? "ElevenLabs enhancing..." : "ElevenLabs Scribe"}
+          {elevenLabsEnhancing
+            ? "ElevenLabs enhancing..."
+            : "ElevenLabs Scribe"}
         </Badge>
       ) : null}
       <div className="ml-auto flex gap-2">

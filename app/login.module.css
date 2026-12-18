@@ -1,0 +1,301 @@
+@font-face {
+  font-family: Inter;
+  src: url("/stitch/inter.woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Playfair Display";
+  src: url("/stitch/playfair.woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Material Symbols Outlined";
+  src: url("/stitch/icons.woff2");
+  font-weight: 100 700;
+}
+.login {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #faf8f5;
+  color: #18181b;
+  font:
+    400 14px/20px Inter,
+    sans-serif;
+  color-scheme: light;
+}
+.icon {
+  font: 400 18px/1 "Material Symbols Outlined";
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
+  flex: none;
+  font-feature-settings: "liga";
+}
+.brand {
+  background: #241914;
+  color: #faf8f5;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+}
+.brand header,
+.brand header div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand header {
+  justify-content: space-between;
+}
+.brand header div,
+.card h2 {
+  font:
+    600 24px/30px "Playfair Display",
+    serif;
+}
+.brand header div {
+  color: #f5b749;
+  letter-spacing: -0.025em;
+}
+.brand header [data-slot="badge"] {
+  background: #fdf3dc;
+  color: #7a4e0b;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font:
+    500 12px/16px Inter,
+    sans-serif;
+}
+.workflow {
+  max-width: 512px;
+}
+.workflow h1 {
+  font:
+    700 36px/42px "Playfair Display",
+    serif;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+}
+.brand p,
+.brand small {
+  color: #b8aea6;
+}
+.brand small {
+  font:
+    500 12px/16px Inter,
+    sans-serif;
+}
+.workflow > p {
+  font-size: 15px;
+  line-height: 22px;
+  margin-top: 12px;
+  text-wrap: pretty;
+}
+.steps {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.steps > div {
+  display: flex;
+  gap: 12px;
+  background: #faf8f50d;
+  border: 1px solid #faf8f526;
+  border-radius: 12px;
+  padding: 16px;
+}
+.steps strong {
+  font-weight: 600;
+}
+.steps .icon {
+  font-size: 20px;
+  color: #f5b749;
+  margin-top: 2px;
+}
+.login main {
+  display: grid;
+  place-items: center;
+  padding: 32px 40px;
+}
+.card {
+  display: grid;
+  gap: 24px;
+  width: 100%;
+  max-width: 448px;
+  background: white;
+  border: 1px solid #e6e0d8;
+  border-radius: 14px;
+  padding: 32px;
+  box-shadow: 0 1px 2px #0000000d;
+}
+.card p,
+.card footer,
+.divider {
+  color: #6b645f;
+}
+.card h2 + p {
+  margin-top: 4px;
+}
+.card button,
+.card a {
+  cursor: pointer;
+  font-weight: 500;
+}
+.card button:disabled,
+.card input:disabled {
+  cursor: not-allowed;
+}
+.providers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.providers button,
+.fields input:not([type="checkbox"]) {
+  width: 100%;
+  background: white;
+  padding: 8px 12px;
+  border: 1px solid #d4ccc3;
+  border-radius: 8px;
+}
+.providers button,
+.card .submit,
+.fields > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 18px;
+}
+.providers button:enabled:hover {
+  background: #f4f1ec;
+}
+.providers button:disabled {
+  color: #6b645f;
+}
+.divider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.divider:before,
+.divider:after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid #e6e0d8;
+}
+.fields {
+  display: grid;
+  gap: 16px;
+}
+.fields label {
+  font:
+    500 13px/18px Inter,
+    sans-serif;
+}
+.fields input:not([type="checkbox"]) {
+  margin-top: 4px;
+  padding-right: 40px;
+}
+.fields input + .icon {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  color: #6b645f;
+}
+.fields > label {
+  justify-content: start;
+  color: #6b645f;
+  font:
+    400 14px/20px Inter,
+    sans-serif;
+}
+.fields input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+.fields button:enabled,
+.card footer :is(button, a),
+.card p[role="alert"] {
+  color: #b43a20;
+}
+.fields button:enabled:hover,
+.card footer :is(button, a):hover {
+  text-decoration: underline;
+}
+.fields button:enabled,
+.divider,
+.fields p {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+.card .submit {
+  background: #c94528;
+  color: white;
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.card footer {
+  border-top: 1px solid #e6e0d8;
+  padding-top: 12px;
+  text-align: center;
+}
+.card footer p:not(:empty) {
+  margin-top: 12px;
+}
+@media (max-width: 1023px) {
+  .login {
+    grid-template-columns: 100%;
+  }
+  .brand {
+    padding: 32px 24px;
+  }
+  .login main {
+    padding: 32px 16px;
+  }
+  .workflow {
+    max-width: none;
+  }
+}
+@media (max-width: 767px) {
+  .workflow h1 {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.25px;
+  }
+}
+@media (max-width: 639px) {
+  .providers {
+    grid-template-columns: 100%;
+  }
+  .card {
+    padding: 24px;
+  }
+  .brand {
+    display: contents;
+  }
+  .brand header {
+    background: #241914;
+    padding: 20px 16px;
+  }
+  .workflow,
+  .brand small {
+    background: #241914;
+    padding: 24px;
+    grid-row: 3;
+  }
+  .brand small {
+    grid-row: 4;
+    padding-top: 0;
+  }
+}

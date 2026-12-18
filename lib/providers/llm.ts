@@ -1,9 +1,6 @@
 import { messageContent, parseJsonFromText } from "@/lib/ai/json"
 import { logEvent } from "@/lib/logger"
-import {
-  LlmProviderHttpError,
-  type LlmProvider,
-} from "@/lib/providers/types"
+import { LlmProviderHttpError, type LlmProvider } from "@/lib/providers/types"
 
 class UnconfiguredLlmProvider implements LlmProvider {
   readonly configured = false
@@ -56,6 +53,7 @@ class GeminiProvider implements LlmProvider {
             contents: [{ role: "user", parts: [{ text: user }] }],
             generationConfig: {
               temperature: 0.2,
+              maxOutputTokens: 3072,
               responseMimeType: "application/json",
             },
           }),
@@ -79,7 +77,11 @@ class GeminiProvider implements LlmProvider {
 
 class OpenAiCompatibleProvider implements LlmProvider {
   readonly configured = true
-  readonly model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini"
+  readonly model =
+    process.env.OPENAI_MODEL?.trim() ||
+    (process.env.OPENAI_BASE_URL?.includes("openrouter.ai")
+      ? "openai/gpt-5.4-mini"
+      : "gpt-5.4-mini")
 
   constructor(
     private readonly apiKey: string,
@@ -95,7 +97,7 @@ class OpenAiCompatibleProvider implements LlmProvider {
         logEvent("ai", "llm_timeout", { model: this.model })
         throw error
       }
-      return await this.requestJson(system, user, timeoutMs, false, {})
+      throw error
     }
   }
 
@@ -103,7 +105,9 @@ class OpenAiCompatibleProvider implements LlmProvider {
     const model = this.model.toLowerCase()
     const nvidia = this.baseUrl.includes("nvidia.com")
     const kimi = model.includes("kimi")
-    const extras: Record<string, unknown> = { max_tokens: 3072 }
+    const extras: Record<string, unknown> = model.startsWith("gpt-5")
+      ? { max_completion_tokens: 3072 }
+      : { max_tokens: 3072 }
     if (kimi || nvidia) {
       extras.reasoning_effort = "low"
     }
@@ -129,6 +133,7 @@ class OpenAiCompatibleProvider implements LlmProvider {
       ...extras,
     }
     const omitTemperature =
+      this.model.includes("gpt-5") ||
       this.model.toLowerCase().includes("kimi") ||
       this.baseUrl.includes("nvidia.com")
     if (!omitTemperature) {
@@ -139,12 +144,19 @@ class OpenAiCompatibleProvider implements LlmProvider {
     }
 
     try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${this.apiKey}`,
+      }
+      if (this.baseUrl.includes("openrouter.ai")) {
+        headers["HTTP-Referer"] =
+          process.env.AUTH_URL?.trim() || "http://localhost:3000"
+        headers["X-Title"] = "MeetAI"
+      }
+
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
-        },
+        headers,
         signal: controller.signal,
         body: JSON.stringify(body),
       })

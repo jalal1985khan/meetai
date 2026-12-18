@@ -52,7 +52,7 @@ export function ConsentDialog({
 
   async function cancel() {
     await fetch(`/api/meetings/${meetingId}/stop`, { method: "POST" })
-    router.push("/dashboard")
+    window.location.assign("/dashboard")
     router.refresh()
   }
 
@@ -62,18 +62,15 @@ export function ConsentDialog({
         <DialogHeader>
           <DialogTitle>Start meeting assistant</DialogTitle>
           <DialogDescription>
-            Capture starts only after you confirm. The first live path uses this
-            browser&apos;s microphone. This product is not legal advice, and
-            this dialog is not a substitute for participant consent required in
-            your jurisdiction.
+            Confirm everyone has agreed to transcription before you start.
+            Choose your microphone, the meeting tab with audio, or both.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-sm">
           <p>
-            <span className="font-medium">What is captured:</span> your
-            microphone in this browser for the Meet session (
-            {SOURCE_LABEL[sourceMode]}). Other participants are not included
-            yet.
+            {SOURCE_LABEL[sourceMode]} sends short audio clips to ElevenLabs directly or through OpenRouter.
+            Microphone speech may also be processed by your browser’s speech service.
+            The configured AI provider receives transcript text to create notes.
           </p>
           <p>
             <span className="font-medium">Why:</span> a timestamped transcript

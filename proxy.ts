@@ -6,6 +6,22 @@ import { authConfig } from "@/auth.config"
 const { auth } = NextAuth(authConfig)
 
 export default auth((request) => {
+  if (
+    request.nextUrl.pathname.startsWith("/api/") &&
+    !["GET", "HEAD", "OPTIONS"].includes(request.method)
+  ) {
+    const origin = request.headers.get("origin")
+    if (
+      request.headers.get("sec-fetch-site") === "cross-site" ||
+      (origin &&
+        origin !== request.nextUrl.origin &&
+        origin !== process.env.AUTH_URL)
+    )
+      return NextResponse.json(
+        { error: "Cross-origin request rejected." },
+        { status: 403 }
+      )
+  }
   const isLoggedIn = Boolean(request.auth?.user)
   const { pathname } = request.nextUrl
   const isProtected =
@@ -26,6 +42,8 @@ export default auth((request) => {
 
 export const config = {
   matcher: [
+    "/api/copilot",
+    "/api/meetings/:path*",
     "/dashboard/:path*",
     "/onboarding/:path*",
     "/meetings/:path*",
