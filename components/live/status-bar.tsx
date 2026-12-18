@@ -102,7 +102,7 @@ export function StatusBar({
 
   return (
     <div
-      className="sticky bottom-0 z-20 flex shrink-0 flex-wrap items-center gap-2 border-t bg-background/95 px-4 py-2 backdrop-blur-sm"
+      className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-4xl -translate-x-1/2 flex-wrap items-center gap-2 rounded-2xl border bg-card/95 px-4 py-2.5 shadow-lg backdrop-blur-md"
       aria-live="polite"
     >
       <Badge

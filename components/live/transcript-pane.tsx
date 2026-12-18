@@ -136,7 +136,7 @@ export function TranscriptPane({
   return (
     <div ref={scrollRootRef} className="relative h-full min-h-0">
       <ScrollArea className="h-full">
-        <ol className="flex flex-col gap-3 p-4">
+        <ol className="flex flex-col gap-3 p-4 pb-24">
         {segments.map((segment) => (
           <li
             key={segment.id}
@@ -229,7 +229,7 @@ export function TranscriptPane({
           type="button"
           size="sm"
           variant="secondary"
-          className="absolute right-4 bottom-4 gap-1.5 rounded-full shadow-md"
+          className="absolute right-4 bottom-20 gap-1.5 rounded-full shadow-md"
           onClick={() => {
             setAutoScroll(true)
             const viewport = scrollRootRef.current?.querySelector<HTMLElement>(

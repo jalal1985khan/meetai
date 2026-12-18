@@ -1,3 +1,5 @@
+import { HttpError } from "@/lib/api"
+
 export type ElevenLabsTranscriptionResult = {
   text: string
   languageCode?: string
@@ -48,8 +50,12 @@ export async function transcribeWithElevenLabs(
         }),
       }
     )
-    if (!response.ok)
-      throw new Error("Speech service failed: " + response.status)
+    if (!response.ok) {
+      throw new HttpError(
+        502,
+        `Speech service failed (${response.status}). Check your OPENAI_API_KEY and billing.`
+      )
+    }
     const data = (await response.json()) as {
       text: string
       language?: string
@@ -74,7 +80,10 @@ export async function transcribeWithElevenLabs(
     }
   }
   if (!apiKey) {
-    throw new Error("ELEVENLABS_API_KEY is not configured.")
+    throw new HttpError(
+      503,
+      "ELEVENLABS_API_KEY is not configured on the server."
+    )
   }
 
   const formData = new FormData()
@@ -103,9 +112,10 @@ export async function transcribeWithElevenLabs(
   })
 
   if (!response.ok) {
-    const errorText = await response.text()
-    throw new Error(
-      `ElevenLabs STT failed with status ${response.status}: ${errorText}`
+    const errorText = (await response.text()).slice(0, 200)
+    throw new HttpError(
+      502,
+      `ElevenLabs STT failed (${response.status}): ${errorText || "Check API key and ELEVENLABS_MODEL."}`
     )
   }
 
