@@ -304,9 +304,9 @@ export function LiveWorkspace({
           </Alert>
         </div>
       ) : null}
-      <div className="hidden min-h-0 flex-1 md:flex">
-        <ResizablePanelGroup orientation="horizontal">
-          <ResizablePanel defaultSize={55} minSize={35}>
+      <div className="hidden min-h-0 flex-1 overflow-hidden md:flex">
+        <ResizablePanelGroup orientation="horizontal" className="min-h-0">
+          <ResizablePanel defaultSize={55} minSize={35} className="min-h-0 overflow-hidden">
             <TranscriptPane
               segments={segments}
               participants={participants}
@@ -318,7 +318,7 @@ export function LiveWorkspace({
             />
           </ResizablePanel>
           <ResizableHandle />
-          <ResizablePanel defaultSize={45} minSize={30}>
+          <ResizablePanel defaultSize={45} minSize={30} className="min-h-0 overflow-hidden">
             <NotesPane
               state={notes.state}
               decisions={notes.decisions}

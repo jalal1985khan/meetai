@@ -49,7 +49,13 @@ export function TranscriptPane({
   const [saving, setSaving] = useState(false)
   const [autoScroll, setAutoScroll] = useState(true)
   const scrollRootRef = useRef<HTMLDivElement | null>(null)
+  const listRef = useRef<HTMLOListElement | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
+  const autoScrollRef = useRef(true)
+
+  useEffect(() => {
+    autoScrollRef.current = autoScroll
+  }, [autoScroll])
 
   useEffect(() => {
     const root = scrollRootRef.current
@@ -62,7 +68,9 @@ export function TranscriptPane({
     const onScroll = () => {
       const distanceFromBottom =
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
-      setAutoScroll(distanceFromBottom <= 48)
+      const nearBottom = distanceFromBottom <= 80
+      autoScrollRef.current = nearBottom
+      setAutoScroll(nearBottom)
     }
 
     viewport.addEventListener("scroll", onScroll, { passive: true })
@@ -70,17 +78,23 @@ export function TranscriptPane({
   }, [segments.length, interim])
 
   useEffect(() => {
-    if (!listening || !autoScroll) return
+    const list = listRef.current
     const root = scrollRootRef.current
     const viewport = root?.querySelector<HTMLElement>(
       '[data-slot="scroll-area-viewport"]'
     )
-    if (viewport) {
+    if (!list || !viewport) return
+
+    const scrollToBottom = () => {
+      if (!autoScrollRef.current) return
       viewport.scrollTop = viewport.scrollHeight
-    } else {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
     }
-  }, [segments.length, interim, listening, autoScroll])
+
+    scrollToBottom()
+    const observer = new ResizeObserver(scrollToBottom)
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [segments.length, interim, listening])
   async function save(segment: TranscriptSegment, name: string) {
     setSaving(true)
     try {
@@ -136,7 +150,7 @@ export function TranscriptPane({
   return (
     <div ref={scrollRootRef} className="relative h-full min-h-0">
       <ScrollArea className="h-full">
-        <ol className="flex flex-col gap-3 p-4 pb-24">
+        <ol ref={listRef} className="flex flex-col gap-3 p-4 pb-24">
         {segments.map((segment) => (
           <li
             key={segment.id}

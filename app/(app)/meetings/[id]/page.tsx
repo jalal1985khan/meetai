@@ -27,7 +27,7 @@ export default async function MeetingPage({
 
   if (isLiveStatus(meeting.status)) {
     return (
-      <div className="flex h-svh min-h-0 flex-1 flex-col overflow-hidden md:h-[calc(100svh-1rem)]">
+      <div className="flex h-svh max-h-svh min-h-0 flex-none flex-col overflow-hidden md:h-[calc(100svh-1rem)] md:max-h-[calc(100svh-1rem)]">
         <LiveWorkspace
           meeting={meeting}
           speakerName={session.user.name ?? session.user.email ?? "You"}
